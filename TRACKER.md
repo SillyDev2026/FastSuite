@@ -1,0 +1,30 @@
+# FastSuite maintenance tracker
+Baseline: v0.1.0, source candidate. Latest candidate: v0.1.4 readable sizes and signed updater foundation (Windows verification pending). Created December 1, 2026 (America/Anchorage).
+
+| Date | Phase | Scope |
+|---|---|---|
+| Dec 2 | Day 1 | Build/toolchain, Rust compile errors, Windows CI, dependency lockfiles, safety audit |
+| Dec 3 | Day 2 | Performance, UI responsiveness, background jobs, output handling and benchmark harness |
+| Dec 4 | Day 3 | Regression/security tests, recovery failures, documentation, release readiness |
+| Dec 5 | Day 4 | Feature/QoL increment, likely v0.2.0 candidate if gates pass |
+| Dec 6–8 | Next days 1–3 | Stabilization |
+| Dec 9 | Next day 4 | Feature/QoL increment |
+
+## Release gates
+- Never label a source candidate verified without real build/test evidence.
+- Keep previous known-good artifacts and record test environment, commands and outcomes.
+- No arbitrary shell IPC, forced dismount, automatic destructive repair, registry cleaners, unsupported speed claims or fabricated tests.
+- Document any new feature, regression, migration, performance measurements, and unresolved blockers.
+- Ensure consistent package/Cargo/Tauri/UI version and changelog.
+- Priorities: Windows build, close/operation lifecycle, per-volume error isolation, live progress, cross-process locking, signed updates, app recovery, backup, monitoring and remaining modules.
+- Keep user data local; avoid transmitting diagnostics.
+
+## Performance focus
+Initial 0.1.x optimization was one-time; keep the original four-day cycle with feature/minor increments when gates pass. Measure full process tree including WebView2, avoid idle timers, benchmark before changing allocator or UI framework. Preserve earlier candidates; do not promote to 0.2 unless release gates pass.
+
+December 2 feedback: user reports smooth UI but slow disk checks and wants faster actual EXE launch. Verify native inventory, quick/full distinction, scan progress, busy-close guard, executable startup benchmarking on Windows. Preserve previous source and do not claim measured performance until tested.
+
+December 2 follow-up: verify human-readable size output on exFAT/NTFS, configure actual public GitHub repository and trusted signing key, validate draft release assets and Windows NSIS upgrade from 0.1.4 to next version in a VM. Never publish unverified builds or expose private keys. Preserve existing four-day cadence.
+
+## v0.1.4 candidate
+Portable signed update and visible command output added. Preserve four-day cycle. Next: compile on Windows, test trusted release signing, verify exact-path replacement including spaces and renamed EXEs, reject tampering, test locked file and rollback in VM, verify live command encoding/streaming. No native results claimed.

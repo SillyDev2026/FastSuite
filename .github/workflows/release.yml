@@ -1,0 +1,68 @@
+name: Signed Windows release candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm test
+      - run: cargo test --workspace
+      - name: Configure trusted update source
+        shell: pwsh
+        env:
+          FASTSUITE_UPDATE_PUBKEY: ${{ vars.FASTSUITE_UPDATE_PUBKEY }}
+        run: |
+          if (-not $env:FASTSUITE_UPDATE_PUBKEY) { throw 'Missing FASTSUITE_UPDATE_PUBKEY repository variable' }
+          $env:FASTSUITE_UPDATE_REPO='${{ github.repository }}'
+          "FASTSUITE_UPDATE_REPO=$env:FASTSUITE_UPDATE_REPO" >> $env:GITHUB_ENV
+          $cfg=@{bundle=@{createUpdaterArtifacts=$true};plugins=@{updater=@{pubkey=$env:FASTSUITE_UPDATE_PUBKEY;endpoints=@("https://github.com/$env:FASTSUITE_UPDATE_REPO/releases/latest/download/latest.json")}}} | ConvertTo-Json -Depth 6 -Compress
+          [IO.File]::WriteAllText((Join-Path $PWD 'src-tauri/tauri.release.generated.json'),$cfg,[Text.UTF8Encoding]::new($false))
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FASTSUITE_UPDATE_PUBKEY: ${{ vars.FASTSUITE_UPDATE_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: FastSuite v__VERSION__
+          releaseBody: Review changelog and Windows verification before publishing.
+          releaseDraft: true
+          prerelease: false
+          uploadUpdaterJson: true
+          args: --config src-tauri/tauri.release.generated.json
+      - name: Sign portable executable manifest and attach draft assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $asset = 'fastsuite-portable-windows-x64.exe'
+          $manifest = 'fastsuite-portable-windows-x64.json'
+          New-Item -ItemType Directory -Force portable-release | Out-Null
+          Copy-Item target/release/fastsuite.exe "portable-release/$asset"
+          $file = Get-Item "portable-release/$asset"
+          $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($file.FullName))
+          try {
+            if ($reader.ReadUInt16() -ne 0x5a4d) { throw 'Not a Windows executable' }
+            $reader.BaseStream.Position=0x3c
+            $pe=$reader.ReadUInt32()
+            $reader.BaseStream.Position=$pe
+            if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664) { throw 'Expected Windows x64 PE' }
+          } finally { $reader.Dispose() }
+          $data = @{ version=$version; architecture='x86_64'; file=$asset; size=$file.Length; sha256=(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText((Join-Path $PWD "portable-release/$manifest"),$data,[Text.UTF8Encoding]::new($false))
+          npx tauri signer sign "portable-release/$manifest"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "portable-release/$manifest.sig")) { throw 'Portable signing failed' }
+          gh release upload "v$version" "portable-release/$asset" "portable-release/$manifest" "portable-release/$manifest.sig" --repo "$env:GITHUB_REPOSITORY"
+          if ($LASTEXITCODE -ne 0) { throw 'Portable upload failed' }

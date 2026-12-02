@@ -1,0 +1,1 @@
+{"name":"fastsuite","version":"0.1.4","private":true,"scripts":{"dev":"tauri dev","build":"tauri build","test":"node --test tests/ui.test.cjs"},"devDependencies":{"@tauri-apps/cli":"^2.0.0"}}

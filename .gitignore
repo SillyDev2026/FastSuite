@@ -1,0 +1,11 @@
+/target/
+/node_modules/
+/src-tauri/gen/
+*.tmp
+/src-tauri/tauri.release.generated.json
+*.key
+*.key.pub
+
+portable-release/
+.fastsuite-update-*/
+.fastsuite-update.lock
