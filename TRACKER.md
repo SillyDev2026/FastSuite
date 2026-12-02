@@ -28,3 +28,6 @@ December 2 follow-up: verify human-readable size output on exFAT/NTFS, configure
 
 ## v0.1.4 candidate
 Portable signed update and visible command output added. Preserve four-day cycle. Next: compile on Windows, test trusted release signing, verify exact-path replacement including spaces and renamed EXEs, reject tampering, test locked file and rollback in VM, verify live command encoding/streaming. No native results claimed.
+
+## GitHub maintenance integration
+The public repository is [SillyDev2026/FastSuite](https://github.com/SillyDev2026/FastSuite). Follow [the engineering runbook](docs/MAINTENANCE.md) for the daily four-day cycle, candidate commits, test evidence, and signed release gates. Use the latest remote main as the starting point and reconcile Library candidates before editing. Both dependency lockfiles and the quick_drive callback fix are present in the v0.1.4 repository snapshot. Windows build and portable update verification remain pending until actual evidence is recorded.
