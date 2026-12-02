@@ -7,7 +7,11 @@ let current='Overview',busy=false,loadingDrives=false,driveCache=null,driveCache
 let releaseConfig=null,releaseInfo=null,releaseError='',updateLoading=false,updateProgress=false,lastReleaseCheck=0;
 function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node}
 function button(text,cls,onClick){const node=el('button',cls,text);node.type='button';node.addEventListener('click',onClick);return node}
-function status(text,output){$('status').textContent=text;if(output!==undefined){lastOutput=output;$('output').textContent=output;$('copy').disabled=!output}}
+let outputPaint=null;
+function cancelOutputPaint(){if(outputPaint!==null){clearTimeout(outputPaint);outputPaint=null}}
+function paintOutput(){outputPaint=null;const out=$('output');const atEnd=out.scrollHeight-out.scrollTop-out.clientHeight<32;out.textContent=lastOutput;$('copy').disabled=!lastOutput;if(atEnd)out.scrollTop=out.scrollHeight}
+function appendOutput(chunk){if(jobTimer===null)return;lastOutput=(lastOutput+String(chunk)).slice(-65536);if(outputPaint===null)outputPaint=setTimeout(paintOutput,100)}
+function status(text,output){$('status').textContent=text;if(output!==undefined){cancelOutputPaint();lastOutput=output;$('output').textContent=output;$('copy').disabled=!output}}
 function setBusy(value){busy=value;$('theme').disabled=value||loadingDrives||!initialized;document.querySelectorAll('.settings-row select,.settings-row input').forEach(x=>x.disabled=value||loadingDrives||!initialized);document.querySelectorAll('[data-job]').forEach(b=>b.disabled=value||loadingDrives||!initialized||!native||(b.dataset.disabled==='true')||(b.dataset.admin==='true'&&!admin));}
 function sessionText(){return native?(!initialized?'Connecting to local engine…':admin?'Administrator session. Repair actions still require confirmation.':'Standard session. Restart as administrator to enable protected diagnostics and repairs.'):'UI preview only. Launch FastSuite on Windows to run real diagnostics.'}
 function card(id){const [name,desc,icon]=actions[id];const node=el('article','card');node.append(el('span','card-icon',icon),el('h3','',name),el('p','',desc));const repair=id==='repair_windows';const b=button(repair?'Review repair':'Run diagnostic',repair?'danger':'secondary',()=>runAction(id));b.dataset.job='true';if(['verify_windows','scan_all','repair_windows'].includes(id))b.dataset.admin='true';node.append(b);return node}
@@ -36,7 +40,21 @@ async function runAction(id,drive=null){if(busy||loadingDrives||!initialized||!n
 function applySettings(){document.documentElement.dataset.theme=settings.theme;document.body.classList.toggle('compact',settings.compact)}async function saveSettings(next){if(busy||loadingDrives||!initialized){if(current==='Settings')render();return}try{if(native){setBusy(true);await invoke('write_settings',{settings:next})}settings=next;applySettings();if(current==='Settings')render();status(native?'Preferences saved locally.':'Preview appearance updated.')}catch(e){status('Could not save preferences.',String(e));if(current==='Settings')render()}finally{setBusy(false);if(current==='Storage'&&!$('driveList')?.querySelector('.drive'))loadDrives()}}
 async function recover(){if(busy||loadingDrives||!initialized||!native)return;setBusy(true);try{const r=await invoke('repair_settings');settings=await invoke('load_settings');applySettings();status(r.status,r.detail)}catch(e){status('Recovery failed.',String(e))}finally{setBusy(false);if(current==='Storage'&&!$('driveList')?.querySelector('.drive'))loadDrives()}}
 for(let group of ['SYSTEM','TOOLS','MAINTENANCE']){const label=el('div','nav-label',group);$('nav').append(label);for(const [name,icon,g] of modules.filter(m=>m[2]===group)){const b=button('','nav-button',()=>navigate(name));b.dataset.page=name;b.append(el('span','nav-icon',icon),el('span','',name));$('nav').append(b)}}
-$('theme').addEventListener('click',()=>saveSettings({...settings,theme:settings.theme==='dark'?'light':'dark'}));$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastOutput);status('Diagnostic output copied.')}catch(e){status('Clipboard unavailable; select and copy the output manually.')}});render();(async()=>{if(!native){$('environment').textContent='Browser preview';return}try{const info=await invoke('bootstrap');admin=info.admin;settings=info.settings;initialized=true;$('environment').textContent=admin?'Administrator':'Standard user';applySettings();if(info.settings_error)status('Settings could not be loaded. Open Recovery.',String(info.settings_error));if(current==='Settings')render();else{const n=$('sessionNotice');if(n)n.textContent=sessionText();setBusy(busy);if(current==='Storage')loadDrives();if(current==='Dev Update')checkRelease()}
-const events=window.__TAURI__?.event;if(events?.listen){try{await events.listen('diagnostic-progress',e=>{if(jobTimer!==null||updateProgress){phase=String(e.payload);$('status').textContent=phase}});await events.listen('diagnostic-output',e=>{if(jobTimer===null)return;const out=$('output');const atEnd=out.scrollHeight-out.scrollTop-out.clientHeight<32;lastOutput=(lastOutput+String(e.payload)).slice(-65536);out.textContent=lastOutput;$('copy').disabled=!lastOutput;if(atEnd)out.scrollTop=out.scrollHeight});await events.listen('close-blocked',e=>{$('status').textContent=String(e.payload)})}catch(e){console.warn('Progress events unavailable',e)}}
-if(info.measure_startup)requestAnimationFrame(()=>requestAnimationFrame(()=>{invoke('startup_ready').catch(e=>console.warn('Startup marker unavailable',e))}));
+$('theme').addEventListener('click',()=>saveSettings({...settings,theme:settings.theme==='dark'?'light':'dark'}));$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('output').textContent);status('Diagnostic output copied.')}catch(e){status('Clipboard unavailable; select and copy the output manually.')}});render();
+async function registerNativeEvents(){
+ const events=window.__TAURI__?.event;if(!events?.listen)return;
+ const subscriptions=await Promise.allSettled([
+  events.listen('diagnostic-progress',e=>{if(jobTimer!==null||updateProgress){phase=String(e.payload);$('status').textContent=phase}}),
+  events.listen('diagnostic-output',e=>appendOutput(e.payload)),
+  events.listen('close-blocked',e=>{$('status').textContent=String(e.payload)})
+ ]);
+ for(const result of subscriptions)if(result.status==='rejected')console.warn('Native event unavailable',result.reason);
+}
+(async()=>{if(!native){$('environment').textContent='Browser preview';return}try{
+ const [info]=await Promise.all([invoke('bootstrap'),registerNativeEvents()]);
+ admin=info.admin;settings=info.settings;applySettings();initialized=true;$('environment').textContent=admin?'Administrator':'Standard user';
+ if(info.settings_error)status('Settings could not be loaded. Open Recovery.',String(info.settings_error));
+ if(current==='Settings')render();else{const n=$('sessionNotice');if(n)n.textContent=sessionText();setBusy(busy)}
+ if(info.measure_startup)requestAnimationFrame(()=>requestAnimationFrame(()=>{invoke('startup_ready').catch(e=>console.warn('Startup marker unavailable',e))}));
+ if(current==='Storage')loadDrives();if(current==='Dev Update')checkRelease();
 }catch(e){$('environment').textContent='Backend unavailable';status('Native backend failed to initialize.',String(e))}})();
