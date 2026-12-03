@@ -65,9 +65,9 @@ fn decode_as(bytes: &[u8], encoding: OutputEncoding) -> String {
     match encoding {
         OutputEncoding::Utf8 => String::from_utf8_lossy(bytes).into_owned(),
         OutputEncoding::Utf16Le => {
-            let units = bytes.chunks_exact(2).map(|v| u16::from_le_bytes([v[0], v[1]]));
+            let units = bytes.as_chunks::<2>().0.iter().map(|v| u16::from_le_bytes(*v));
             let mut text: String = char::decode_utf16(units).map(|v| v.unwrap_or(char::REPLACEMENT_CHARACTER)).collect();
-            if bytes.len() % 2 != 0 { text.push(char::REPLACEMENT_CHARACTER); }
+            if !bytes.len().is_multiple_of(2) { text.push(char::REPLACEMENT_CHARACTER); }
             text
         }
     }
@@ -255,7 +255,7 @@ pub fn format_bytes(value: Option<u64>) -> String {
     if rounded >= 100_000 && unit < units.len()-1 { scale *= 1000; unit += 1; rounded = (n*100+scale/2)/scale; }
     let whole = rounded/100;
     let fraction = rounded%100;
-    let number = if fraction == 0 { whole.to_string() } else if fraction%10 == 0 { format!("{whole}.{}",fraction/10) } else { format!("{whole}.{fraction:02}") };
+    let number = if fraction == 0 { whole.to_string() } else if fraction.is_multiple_of(10) { format!("{whole}.{}",fraction/10) } else { format!("{whole}.{fraction:02}") };
     format!("{number} {}",units[unit])
 }
 fn metadata(d: &Drive) -> Step {
