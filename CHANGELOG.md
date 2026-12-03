@@ -39,3 +39,6 @@
 - Settings validation, backup/quarantine and standalone recovery CLI.
 - Node and browser mock tests, Rust unit tests and Windows CI definition.
 - Known limitations documented in README; no native compilation or installer verification yet.
+
+## December 3 — Day 2 stabilization
+Windows validation run 46939698741: npm test and cargo test --workspace passed; Clippy failed on three core lints, release build skipped. Fixed UTF-16 chunk decoding and divisibility lints (ea1704e33cf848112966c0bad2bed2de38554e85), and clipboard now reads latest buffered output (2cb4b0492ef62b5f920755510d0dd74aeda43e6e). v0.1.5 Library candidate has eight passing Node tests; full manual ZIP migration and regenerated lockfiles remain pending. No measured startup/RAM improvement or verified release. Main unchanged.
