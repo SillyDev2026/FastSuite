@@ -37,3 +37,6 @@ Release branch created from verified source history (not a verified binary). Sta
 
 ## December 3 — Day 2 stabilization
 Windows validation run 46939698741: npm test and cargo test --workspace passed; Clippy failed on three core lints, release build skipped. Fixed UTF-16 chunk decoding and divisibility lints (ea1704e33cf848112966c0bad2bed2de38554e85), and clipboard now reads latest buffered output (2cb4b0492ef62b5f920755510d0dd74aeda43e6e). v0.1.5 Library candidate has eight passing Node tests; full manual ZIP migration and regenerated lockfiles remain pending. No measured startup/RAM improvement or verified release. Main unchanged.
+
+## December 5 — Day 4
+Release head a94b6faf failed Windows CI run 47077984547. Scoped report-tail fix 3f82365fc8884a00d7020a9b03f67e63c6578fe9 committed. Local v0.1.5 manual ZIP candidate: 10 Node tests passed; Cargo unavailable and npm offline lockfile generation ENOTCACHED. Full migration and native validation pending; minor bump deferred. No measured performance change or published release.
