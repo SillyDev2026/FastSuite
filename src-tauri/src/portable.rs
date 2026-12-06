@@ -106,7 +106,7 @@ fn helper(dir:&Path)->Result<(),String>{
     wait_parent(tx.parent_pid)?;
     // An exclusive handle on a shared lock file serializes replacements in this folder.
     #[cfg(windows)] let _lock={use std::os::windows::fs::OpenOptionsExt;fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).share_mode(0).open(parent.join(".fastsuite-update.lock")).map_err(|e|format!("Another updater may be active: {e}"))?};
-    if file_hash(&target)?!=tx.original_hash || file_hash(&payload)?.to_ascii_lowercase()!=m.sha256.to_ascii_lowercase(){return Err("Executable changed after approval; update cancelled".into())}
+    if file_hash(&target)?!=tx.original_hash || !file_hash(&payload)?.eq_ignore_ascii_case(&m.sha256){return Err("Executable changed after approval; update cancelled".into())}
     let backup=dir.join("previous.exe");fs::copy(&target,&backup).map_err(|e|e.to_string())?;if file_hash(&backup)?!=tx.original_hash{return Err("Backup verification failed".into())}
     fs::OpenOptions::new().write(true).open(&backup).and_then(|f|f.sync_all()).map_err(|e|e.to_string())?;
     let data_dir=fast_core::data_dir()?;
@@ -115,7 +115,8 @@ fn helper(dir:&Path)->Result<(),String>{
     let launch=std::process::Command::new(&target).current_dir(parent).env("FASTSUITE_STARTUP_TOKEN",&token).spawn();
     let mut child=match launch{Ok(c)=>c,Err(e)=>{replace(&backup,&target)?;let _=std::process::Command::new(&target).current_dir(parent).spawn();return Err(format!("New executable failed to launch; previous executable restored: {e}"))}};
     let marker=data_dir.join("startup-measurements").join(format!("{}-{token}.txt",child.id()));
-    for _ in 0..240 { if child.try_wait().map_err(|e|e.to_string())?.is_some(){replace(&backup,&target)?;let _=std::process::Command::new(&target).current_dir(parent).spawn();return Err("Updated executable exited before readiness; previous executable restored".into())} if marker.is_file(){let _=fs::remove_file(marker);log(dir,"Portable update completed; previous executable retained for recovery");return Ok(())} std::thread::sleep(Duration::from_millis(250)); }
+    for _ in 0..240 { if child.try_wait().map_err(|e|e.to_string())?.is_some(){replace(&backup,&target)?;let _=std::process::Command::new(&target).current_dir(parent).spawn();return Err("Updated executable exited before readiness; previous executable restored".into())} 
+        if marker.is_file(){let _=fs::remove_file(marker);log(dir,"Portable update completed; previous executable retained for recovery");return Ok(())} std::thread::sleep(Duration::from_millis(250)); }
     // Never kill a live application that may be performing a repair.
     Err("Updated process is still running but readiness was not confirmed. Close it before manually restoring previous.exe if needed.".into())
 }
