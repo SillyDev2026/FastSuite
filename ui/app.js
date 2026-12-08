@@ -10,7 +10,7 @@ function button(text,cls,onClick){const node=el('button',cls,text);node.type='bu
 let outputPaint=null;
 function cancelOutputPaint(){if(outputPaint!==null){clearTimeout(outputPaint);outputPaint=null}}
 function paintOutput(){outputPaint=null;const out=$('output');const atEnd=out.scrollHeight-out.scrollTop-out.clientHeight<32;out.textContent=lastOutput;$('copy').disabled=!lastOutput;if(atEnd)out.scrollTop=out.scrollHeight}
-function appendOutput(chunk){if(jobTimer===null)return;lastOutput=(lastOutput+String(chunk)).slice(-65536);if(outputPaint===null)outputPaint=setTimeout(paintOutput,100)}
+function appendOutput(chunk){if(jobTimer===null)return;const text=String(chunk);if(!text.length)return;lastOutput=text.length>=65536?text.slice(-65536):lastOutput.slice(-(65536-text.length))+text;if(outputPaint===null)outputPaint=setTimeout(paintOutput,100)}
 function status(text,output){$('status').textContent=text;if(output!==undefined){cancelOutputPaint();lastOutput=output;$('output').textContent=output;$('copy').disabled=!output}}
 function setBusy(value){busy=value;$('theme').disabled=value||loadingDrives||!initialized;document.querySelectorAll('.settings-row select,.settings-row input').forEach(x=>x.disabled=value||loadingDrives||!initialized);document.querySelectorAll('[data-job]').forEach(b=>b.disabled=value||loadingDrives||!initialized||!native||(b.dataset.disabled==='true')||(b.dataset.admin==='true'&&!admin));}
 function sessionText(){return native?(!initialized?'Connecting to local engine…':admin?'Administrator session. Repair actions still require confirmation.':'Standard session. Restart as administrator to enable protected diagnostics and repairs.'):'UI preview only. Launch FastSuite on Windows to run real diagnostics.'}
