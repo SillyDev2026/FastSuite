@@ -40,3 +40,6 @@ Windows validation run 46939698741: npm test and cargo test --workspace passed; 
 
 ## December 5 — Day 4
 Release head a94b6faf failed Windows CI run 47077984547. Scoped report-tail fix 3f82365fc8884a00d7020a9b03f67e63c6578fe9 committed. Local v0.1.5 manual ZIP candidate: 10 Node tests passed; Cargo unavailable and npm offline lockfile generation ENOTCACHED. Full migration and native validation pending; minor bump deferred. No measured performance change or published release.
+
+## December 10 — cycle 3, day 1
+Windows validation run 48269379854 succeeded for ace633791a2987ddcd1dfeda56152736d04f8900 (legacy remote source, not manual ZIP candidate). Local v0.1.5 source Update.cmd now uses npm ci when locked, explicit x64 tests and Clippy, and is included in the migration allowlist. 13 Node tests passed, including static helper regression. Windows CMD execution and full migration remain pending; local Cargo unavailable, npm offline ENOTCACHED and direct Git DNS failure. No verified stable binary or performance measurements. Main unchanged.
